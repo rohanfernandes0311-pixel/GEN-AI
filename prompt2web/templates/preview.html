@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Preview — Prompt2Web AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:       #0a0a0f;
+      --surface:  #111118;
+      --surface2: #18181f;
+      --border:   rgba(255,255,255,0.08);
+      --text:     #f0f0f5;
+      --muted:    #7a7a8c;
+      --accent:   #6f5ce6;
+      --accent2:  #a78bfa;
+      --success:  #34d399;
+      --error:    #f87171;
+      --radius:   12px;
+      --font:     'DM Sans', sans-serif;
+      --toolbar-h: 58px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); display: flex; flex-direction: column; }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      height: var(--toolbar-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 16px; gap: 10px;
+      flex-shrink: 0; z-index: 10;
+    }
+
+    .tb-back {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 9px;
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--muted); text-decoration: none; font-size: .8rem; font-weight: 500;
+      transition: color .2s, border-color .2s;
+    }
+    .tb-back:hover { color: var(--text); border-color: rgba(255,255,255,.15); }
+
+    .tb-divider { width: 1px; height: 28px; background: var(--border); margin: 0 4px; }
+
+    /* device toggles */
+    .device-group {
+      display: flex; gap: 2px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 3px;
+    }
+    .device-btn {
+      padding: 5px 10px; border: none; border-radius: 7px;
+      background: none; color: var(--muted);
+      cursor: pointer; font-family: var(--font); font-size: .75rem; font-weight: 500;
+      display: flex; align-items: center; gap: 5px;
+      transition: background .2s, color .2s;
+      white-space: nowrap;
+    }
+    .device-btn.active { background: var(--surface); color: var(--text); }
+    .device-btn svg { opacity: .7; }
+
+    .tb-project-id {
+      font-size: .75rem; color: var(--muted);
+      font-family: 'Courier New', monospace;
+      background: var(--surface2); border: 1px solid var(--border);
+      padding: 5px 10px; border-radius: 7px;
+      max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    .tb-spacer { flex: 1; }
+
+    .tb-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 16px; border-radius: 9px;
+      font-size: .82rem; font-weight: 600; cursor: pointer;
+      font-family: var(--font); border: none;
+      text-decoration: none;
+      transition: opacity .2s, transform .15s;
+    }
+    .tb-btn:hover { opacity: .85; transform: translateY(-1px); }
+    .tb-edit     { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .tb-download { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .tb-improve  { background: rgba(111,92,230,.15); color: var(--accent2); border: 1px solid rgba(111,92,230,.25); }
+    .tb-deploy   { background: var(--accent); color: #fff; }
+
+    /* ── Preview container ── */
+    .preview-wrap {
+      flex: 1; overflow: hidden;
+      display: flex; align-items: center; justify-content: center;
+      background: #16161e;
+      padding: 20px;
+      transition: padding .3s;
+      position: relative;
+    }
+
+    .iframe-shell {
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 30px 80px rgba(0,0,0,.6);
+      transition: width .4s cubic-bezier(.34,1.2,.64,1), height .4s cubic-bezier(.34,1.2,.64,1);
+      position: relative;
+      width: 100%; height: 100%;
+    }
+    .iframe-shell.mobile  { width: 375px;  height: 100%; max-height: 812px; }
+    .iframe-shell.tablet  { width: 768px;  height: 100%; max-height: 1024px; }
+    .iframe-shell.desktop { width: 100%;   height: 100%; }
+
+    .iframe-shell iframe {
+      width: 100%; height: 100%;
+      border: none; display: block;
+    }
+
+    /* Loading overlay */
+    .loading-overlay {
+      position: absolute; inset: 0;
+      background: #16161e;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 16px; z-index: 20;
+      transition: opacity .4s;
+    }
+    .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+    .big-spinner {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(255,255,255,.1);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { color: var(--muted); font-size: .9rem; }
+
+    /* ── Improve panel (slide-in) ── */
+    .improve-panel {
+      position: fixed; right: -380px; top: var(--toolbar-h); bottom: 0;
+      width: 360px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 24px;
+      transition: right .35s cubic-bezier(.34,1.2,.64,1);
+      z-index: 50;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .improve-panel.open { right: 0; }
+
+    .panel-title {
+      font-size: 1rem; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .panel-close {
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      padding: 4px; border-radius: 6px; transition: color .2s;
+    }
+    .panel-close:hover { color: var(--text); }
+    .panel-sub { font-size: .82rem; color: var(--muted); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 6px 12px; background: var(--surface2);
+      border: 1px solid var(--border); border-radius: 8px;
+      font-size: .78rem; color: var(--muted); cursor: pointer;
+      transition: color .2s, border-color .2s;
+    }
+    .chip:hover { color: var(--text); border-color: rgba(111,92,230,.3); }
+
+    textarea#improveInput {
+      width: 100%; min-height: 100px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius); color: var(--text);
+      font-family: var(--font); font-size: .9rem; padding: 12px;
+      resize: vertical; outline: none;
+      transition: border-color .2s;
+    }
+    textarea#improveInput:focus { border-color: var(--accent); }
+    textarea#improveInput::placeholder { color: var(--muted); }
+
+    .btn-regen {
+      padding: 11px 20px; background: var(--accent); color: #fff;
+      border: none; border-radius: var(--radius);
+      font-family: var(--font); font-size: .9rem; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity .2s;
+    }
+    .btn-regen:hover:not(:disabled) { opacity: .85; }
+    .btn-regen:disabled { opacity: .4; cursor: not-allowed; }
+
+    .panel-status { font-size: .8rem; color: var(--muted); min-height: 20px; }
+    .panel-status.ok  { color: var(--success); }
+    .panel-status.err { color: var(--error); }
+
+    /* ── Deploy panel ── */
+    .deploy-panel {
+      position: fixed; right: -380px; top: var(--toolbar-h); bottom: 0;
+      width: 360px;
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 24px;
+      transition: right .35s cubic-bezier(.34,1.2,.64,1);
+      z-index: 50;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    .deploy-panel.open { right: 0; }
+
+    .provider-card {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px; cursor: pointer;
+      display: flex; align-items: center; gap: 12px;
+      transition: border-color .2s;
+    }
+    .provider-card:hover   { border-color: rgba(111,92,230,.3); }
+    .provider-card.selected { border-color: var(--accent); background: rgba(111,92,230,.06); }
+
+    .provider-icon { font-size: 1.5rem; }
+    .provider-name { font-weight: 600; font-size: .9rem; }
+    .provider-desc { color: var(--muted); font-size: .78rem; margin-top: 2px; }
+
+    .btn-deploy-go {
+      padding: 11px 20px; background: var(--accent); color: #fff;
+      border: none; border-radius: var(--radius);
+      font-family: var(--font); font-size: .9rem; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity .2s;
+    }
+    .btn-deploy-go:disabled { opacity: .4; cursor: not-allowed; }
+
+    .deploy-result {
+      padding: 14px; background: rgba(52,211,153,.07);
+      border: 1px solid rgba(52,211,153,.2);
+      border-radius: var(--radius);
+      display: none;
+    }
+    .deploy-result.show { display: block; }
+    .deploy-result a { color: var(--success); word-break: break-all; font-size: .85rem; }
+
+    @media (max-width: 700px) {
+      .improve-panel, .deploy-panel { width: 100%; right: -100%; }
+      .tb-project-id, .tb-divider { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <a class="tb-back" href="/dashboard">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+      Dashboard
+    </a>
+
+    <div class="tb-divider"></div>
+
+    <div class="device-group">
+      <button class="device-btn" data-size="mobile" title="Mobile (375px)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/>
+        </svg>
+        Mobile
+      </button>
+      <button class="device-btn" data-size="tablet" title="Tablet (768px)">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12" y2="18"/>
+        </svg>
+        Tablet
+      </button>
+      <button class="device-btn active" data-size="desktop" title="Desktop">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+        Desktop
+      </button>
+    </div>
+
+    <div class="tb-divider"></div>
+    <span class="tb-project-id" id="projectIdLabel">—</span>
+
+    <div class="tb-spacer"></div>
+
+    <button class="tb-btn tb-improve" id="improveToggle">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4z"/>
+      </svg>
+      Improve
+    </button>
+
+    <a class="tb-btn tb-edit" id="editLink" href="#" target="_blank">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M11 4H4a2 2 0 00-2 2v14c0 1.1.9 2 2 2h14a2 2 0 002-2v-7"/>
+      </svg>
+      Edit Code
+    </a>
+
+    <a class="tb-btn tb-download" id="downloadLink" href="#">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Download
+    </a>
+
+    <button class="tb-btn tb-deploy" id="deployToggle">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+      </svg>
+      Deploy
+    </button>
+  </div>
+
+  <!-- Preview area -->
+  <div class="preview-wrap" id="previewWrap">
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="big-spinner"></div>
+      <div class="loading-text">Loading preview…</div>
+    </div>
+    <div class="iframe-shell desktop" id="iframeShell">
+      <iframe id="previewFrame" sandbox="allow-scripts allow-same-origin" title="Preview"></iframe>
+    </div>
+  </div>
+
+  <!-- Improve panel -->
+  <div class="improve-panel" id="improvePanel">
+    <div class="panel-title">
+      Improve Website
+      <button class="panel-close" id="improveClose">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <p class="panel-sub">Describe what to change and AI will regenerate the site while preserving the structure.</p>
+    <div class="chips">
+      <span class="chip">Make UI modern</span>
+      <span class="chip">Add dark mode</span>
+      <span class="chip">Add animations</span>
+      <span class="chip">Improve mobile layout</span>
+      <span class="chip">Add a hero section</span>
+      <span class="chip">Make colors bolder</span>
+    </div>
+    <textarea id="improveInput" placeholder="e.g. 'Add smooth scroll animations and make the hero taller'"></textarea>
+    <button class="btn-regen" id="regenBtn">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+      </svg>
+      Regenerate
+    </button>
+    <p class="panel-status" id="improveStatus"></p>
+  </div>
+
+  <!-- Deploy panel -->
+  <div class="deploy-panel" id="deployPanel">
+    <div class="panel-title">
+      Deploy Site
+      <button class="panel-close" id="deployClose">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <p class="panel-sub">Choose a platform and deploy your site in one click. Requires API tokens in your <code>.env</code>.</p>
+
+    <div class="provider-card selected" data-provider="netlify">
+      <div class="provider-icon">🌿</div>
+      <div>
+        <div class="provider-name">Netlify</div>
+        <div class="provider-desc">Free static hosting, instant CDN</div>
+      </div>
+    </div>
+    <div class="provider-card" data-provider="vercel">
+      <div class="provider-icon">▲</div>
+      <div>
+        <div class="provider-name">Vercel</div>
+        <div class="provider-desc">Edge network, zero-config deploys</div>
+      </div>
+    </div>
+
+    <button class="btn-deploy-go" id="deployBtn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+      </svg>
+      Deploy to Netlify
+    </button>
+
+    <div class="deploy-result" id="deployResult">
+      <p style="color:var(--success);font-weight:600;margin-bottom:6px">🎉 Deployed!</p>
+      <a id="deployUrl" href="#" target="_blank">Opening link…</a>
+    </div>
+    <p class="panel-status" id="deployStatus"></p>
+  </div>
+
+  <script>
+    // ── Get project ID from URL ──
+    const pathParts = location.pathname.split('/');
+    const PROJECT_ID = pathParts[pathParts.length - 1];
+
+    document.getElementById('projectIdLabel').textContent = PROJECT_ID.slice(0, 16) + '…';
+    document.getElementById('editLink').href     = `/editor/${PROJECT_ID}`;
+    document.getElementById('downloadLink').href = `/api/download/${PROJECT_ID}`;
+
+    // ── Load preview ──
+    async function loadPreview() {
+      try {
+        const res  = await fetch(`/api/projects/${PROJECT_ID}/code`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        const frame = document.getElementById('previewFrame');
+        const doc   = frame.contentDocument || frame.contentWindow.document;
+
+        // Inject CSS inline so iframe works without external files
+        const fullHtml = data.html
+          .replace('</head>', `<style>${data.css}</style></head>`)
+          .replace('</body>', `<script>${data.js}<\/script></body>`);
+
+        doc.open();
+        doc.write(fullHtml);
+        doc.close();
+      } catch (err) {
+        document.querySelector('.loading-text').textContent = `Error: ${err.message}`;
+        return;
+      }
+      document.getElementById('loadingOverlay').classList.add('hidden');
+    }
+
+    loadPreview();
+
+    // ── Device toggle ──
+    const shell = document.getElementById('iframeShell');
+    document.querySelectorAll('.device-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.device-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const size = btn.dataset.size;
+        shell.className = `iframe-shell ${size}`;
+      });
+    });
+
+    // ── Panel helpers ──
+    function openPanel(panelId, closeOther) {
+      document.getElementById(closeOther).classList.remove('open');
+      document.getElementById(panelId).classList.add('open');
+    }
+    function closePanel(panelId) {
+      document.getElementById(panelId).classList.remove('open');
+    }
+
+    document.getElementById('improveToggle').addEventListener('click', () => openPanel('improvePanel', 'deployPanel'));
+    document.getElementById('improveClose').addEventListener('click',  () => closePanel('improvePanel'));
+    document.getElementById('deployToggle').addEventListener('click',  () => openPanel('deployPanel',  'improvePanel'));
+    document.getElementById('deployClose').addEventListener('click',   () => closePanel('deployPanel'));
+
+    // ── Improve ──
+    const improveChips  = document.querySelectorAll('.improve-panel .chip');
+    const improveInput  = document.getElementById('improveInput');
+    const improveStatus = document.getElementById('improveStatus');
+    const regenBtn      = document.getElementById('regenBtn');
+
+    improveChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        improveInput.value = chip.textContent.trim();
+        improveInput.focus();
+      });
+    });
+
+    regenBtn.addEventListener('click', async () => {
+      const instruction = improveInput.value.trim();
+      if (!instruction) { improveInput.focus(); return; }
+
+      regenBtn.disabled = true;
+      improveStatus.className = 'panel-status';
+      improveStatus.textContent = 'Sending to AI…';
+
+      try {
+        const res  = await fetch('/api/improve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project_id: PROJECT_ID, instruction }),
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        improveStatus.className = 'panel-status ok';
+        improveStatus.textContent = '✓ Improved! Redirecting to new version…';
+        setTimeout(() => { window.location.href = `/preview/${data.project_id}`; }, 1200);
+      } catch (err) {
+        improveStatus.className = 'panel-status err';
+        improveStatus.textContent = err.message;
+      } finally {
+        regenBtn.disabled = false;
+      }
+    });
+
+    // ── Deploy ──
+    let selectedProvider = 'netlify';
+    const deployStatus = document.getElementById('deployStatus');
+    const deployResult = document.getElementById('deployResult');
+    const deployBtn    = document.getElementById('deployBtn');
+
+    document.querySelectorAll('.provider-card').forEach(card => {
+      card.addEventListener('click', () => {
+        document.querySelectorAll('.provider-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        selectedProvider = card.dataset.provider;
+        deployBtn.textContent = `Deploy to ${selectedProvider.charAt(0).toUpperCase() + selectedProvider.slice(1)}`;
+      });
+    });
+
+    deployBtn.addEventListener('click', async () => {
+      deployBtn.disabled = true;
+      deployStatus.className = 'panel-status';
+      deployStatus.textContent = 'Deploying…';
+      deployResult.classList.remove('show');
+
+      try {
+        const res  = await fetch('/api/deploy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project_id: PROJECT_ID, provider: selectedProvider }),
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        const link = document.getElementById('deployUrl');
+        link.href        = data.url;
+        link.textContent = data.url;
+        deployResult.classList.add('show');
+        deployStatus.textContent = '';
+      } catch (err) {
+        deployStatus.className = 'panel-status err';
+        deployStatus.textContent = err.message;
+      } finally {
+        deployBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

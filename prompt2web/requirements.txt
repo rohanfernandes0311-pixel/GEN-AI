@@ -1,0 +1,17 @@
+# Prompt2Web AI — Python dependencies
+# Install with: pip install -r requirements.txt
+
+# ── Web framework ──────────────────────────────────────────────────────────────
+Flask==3.0.3
+flask-cors==4.0.1
+
+# ── Environment variables ──────────────────────────────────────────────────────
+python-dotenv==1.0.1
+
+# ── AI providers ──────────────────────────────────────────────────────────────
+openai==1.35.3
+google-generativeai==0.7.2
+anthropic==0.28.0
+
+# ── Production WSGI server ─────────────────────────────────────────────────────
+gunicorn==22.0.0

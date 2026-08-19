@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prompt2Web Studio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@500;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0e1116;
+      --surface: #151b23;
+      --surface2: #1c2430;
+      --line: rgba(255, 255, 255, 0.09);
+      --text: #e7edf5;
+      --muted: #8d9bb0;
+      --accent: #12b981;
+      --accent-2: #10a4d8;
+      --error: #ef4444;
+      --ok: #22c55e;
+      --radius: 14px;
+      --font-head: 'Syne', sans-serif;
+      --font-body: 'DM Sans', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: var(--font-body);
+      color: var(--text);
+      background: radial-gradient(1000px 500px at 10% -10%, rgba(18, 185, 129, 0.18), transparent 50%),
+                  radial-gradient(900px 400px at 100% 0%, rgba(16, 164, 216, 0.17), transparent 45%),
+                  var(--bg);
+      overflow: hidden;
+    }
+
+    .topbar {
+      height: 58px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(10, 13, 19, 0.8);
+      backdrop-filter: blur(14px);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+
+    .brand {
+      font-family: var(--font-head);
+      letter-spacing: 0.3px;
+      font-size: 1.1rem;
+      text-decoration: none;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .top-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      border: 1px solid var(--line);
+      background: var(--surface2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.8rem;
+      text-decoration: none;
+      cursor: pointer;
+      font-family: var(--font-body);
+    }
+
+    .btn:hover { opacity: 0.9; }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--accent), #0ea5a5);
+      border-color: transparent;
+      color: #072018;
+      font-weight: 700;
+    }
+
+    .layout {
+      height: calc(100% - 58px);
+      display: grid;
+      grid-template-columns: 320px 1fr 420px;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .panel-head {
+      border-bottom: 1px solid var(--line);
+      padding: 12px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .left-body {
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+      align-content: start;
+      overflow: auto;
+    }
+
+    .label {
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    select, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--surface2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: var(--font-body);
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+      line-height: 1.5;
+      font-size: 0.94rem;
+    }
+
+    .status {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .chat-list {
+      flex: 1;
+      overflow: auto;
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+      align-content: start;
+    }
+
+    .bubble {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px;
+      white-space: pre-wrap;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .bubble.user {
+      background: rgba(18, 185, 129, 0.12);
+      border-color: rgba(18, 185, 129, 0.4);
+    }
+
+    .bubble.assistant {
+      background: rgba(16, 164, 216, 0.11);
+      border-color: rgba(16, 164, 216, 0.35);
+    }
+
+    .bubble.system {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .composer {
+      border-top: 1px solid var(--line);
+      padding: 10px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .composer textarea {
+      min-height: 46px;
+      height: 46px;
+    }
+
+    .preview-wrap {
+      flex: 1;
+      background: #fff;
+      margin: 10px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+
+    .patch-log {
+      border-top: 1px solid var(--line);
+      max-height: 180px;
+      overflow: auto;
+      padding: 10px;
+      display: grid;
+      gap: 6px;
+    }
+
+    .patch-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      background: rgba(255,255,255,0.02);
+    }
+
+    .hint {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 1200px) {
+      .layout {
+        grid-template-columns: 290px 1fr;
+      }
+      .panel.preview-panel {
+        grid-column: 1 / -1;
+        min-height: 360px;
+      }
+    }
+
+    @media (max-width: 900px) {
+      body { overflow: auto; }
+      .layout {
+        height: auto;
+        min-height: calc(100% - 58px);
+        grid-template-columns: 1fr;
+      }
+      .panel.preview-panel { min-height: 320px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-dot"></span>
+      Prompt2Web Studio
+    </a>
+    <div class="top-actions">
+      <a class="btn" href="/dashboard">Dashboard</a>
+      <a class="btn" id="openEditorBtn" href="#" target="_blank">Open Editor</a>
+      <a class="btn" id="openPreviewBtn" href="#" target="_blank">Open Preview</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head">
+        <span>Session Controls</span>
+      </div>
+      <div class="left-body">
+        <div>
+          <div class="label">Project</div>
+          <select id="projectSelect"></select>
+        </div>
+
+        <div>
+          <div class="label">Edit Scope</div>
+          <select id="componentSelect">
+            <option value="">Whole Project</option>
+            <option value="navbar">Navbar</option>
+            <option value="hero">Hero</option>
+            <option value="footer">Footer</option>
+            <option value="contact">Contact</option>
+          </select>
+        </div>
+
+        <button class="btn" id="newSessionBtn">New Session</button>
+
+        <div class="status" id="statusBox">No session started.</div>
+
+        <div class="hint">Use natural language requests like: "Make the hero more premium with stronger CTA and lighter spacing."</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <span>AI Chat</span>
+        <span id="sessionBadge">Session: -</span>
+      </div>
+      <div class="chat-list" id="chatList"></div>
+      <div class="composer">
+        <textarea id="messageInput" placeholder="Describe what to change..."></textarea>
+        <button class="btn primary" id="sendBtn">Send</button>
+      </div>
+    </section>
+
+    <section class="panel preview-panel">
+      <div class="panel-head">
+        <span>Live Preview</span>
+        <span id="previewStatus">idle</span>
+      </div>
+      <div class="preview-wrap">
+        <iframe id="previewFrame" sandbox="allow-scripts allow-same-origin"></iframe>
+      </div>
+      <div class="patch-log" id="patchLog"></div>
+    </section>
+  </main>
+
+  <script>
+    const projectSelect = document.getElementById('projectSelect');
+    const componentSelect = document.getElementById('componentSelect');
+    const newSessionBtn = document.getElementById('newSessionBtn');
+    const sendBtn = document.getElementById('sendBtn');
+    const messageInput = document.getElementById('messageInput');
+    const chatList = document.getElementById('chatList');
+    const patchLog = document.getElementById('patchLog');
+    const statusBox = document.getElementById('statusBox');
+    const previewStatus = document.getElementById('previewStatus');
+    const previewFrame = document.getElementById('previewFrame');
+    const sessionBadge = document.getElementById('sessionBadge');
+    const openEditorBtn = document.getElementById('openEditorBtn');
+    const openPreviewBtn = document.getElementById('openPreviewBtn');
+
+    let sessionId = null;
+    let assistantDraft = null;
+
+    function addBubble(role, text) {
+      const div = document.createElement('div');
+      div.className = `bubble ${role}`;
+      div.textContent = text;
+      chatList.appendChild(div);
+      chatList.scrollTop = chatList.scrollHeight;
+      return div;
+    }
+
+    function setStatus(text, isError = false) {
+      statusBox.textContent = text;
+      statusBox.style.color = isError ? 'var(--error)' : 'var(--muted)';
+    }
+
+    function updatePreview(code) {
+      const html = (code.html || '')
+        .replace('</head>', `<style>${code.css || ''}</style></head>`)
+        .replace('</body>', `<script>${(code.js || '').replace(/<\//g, '<\\/')}<\/script></body>`);
+
+      const doc = previewFrame.contentDocument || previewFrame.contentWindow.document;
+      doc.open();
+      doc.write(html);
+      doc.close();
+    }
+
+    function updateProjectLinks(projectId) {
+      openEditorBtn.href = projectId ? `/editor/${projectId}` : '#';
+      openPreviewBtn.href = projectId ? `/preview/${projectId}` : '#';
+    }
+
+    async function loadProjects() {
+      projectSelect.innerHTML = '<option value="">Loading...</option>';
+      const res = await fetch('/api/projects');
+      const data = await res.json();
+
+      projectSelect.innerHTML = '';
+      if (!data.success || !Array.isArray(data.projects) || !data.projects.length) {
+        projectSelect.innerHTML = '<option value="">No projects available</option>';
+        return;
+      }
+
+      data.projects.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.project_id;
+        opt.textContent = `${p.project_id.slice(0, 8)} - ${p.mode || 'project'}`;
+        projectSelect.appendChild(opt);
+      });
+
+      await loadProjectCode(projectSelect.value);
+      updateProjectLinks(projectSelect.value);
+    }
+
+    async function loadProjectCode(projectId) {
+      if (!projectId) return;
+      const res = await fetch(`/api/projects/${projectId}/code`);
+      const data = await res.json();
+      if (data.success) {
+        updatePreview(data);
+        previewStatus.textContent = 'ready';
+      }
+    }
+
+    async function createSession() {
+      const projectId = projectSelect.value;
+      const res = await fetch('/api/chat/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project_id: projectId, title: 'Studio Session' }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Failed to create session');
+
+      sessionId = data.session.session_id;
+      sessionBadge.textContent = `Session: ${sessionId.slice(0, 8)}`;
+      setStatus(`Session ready for project ${projectId.slice(0, 8)}`);
+    }
+
+    function addPatchItem(patch) {
+      const el = document.createElement('div');
+      el.className = 'patch-item';
+      const file = patch.file || 'unknown';
+      const op = patch.op || 'patch';
+      const lineInfo = (patch.start_line || patch.startLine) ? ` lines ${patch.start_line || patch.startLine}-${patch.end_line || patch.endLine}` : '';
+      el.textContent = `${file} | ${op}${lineInfo}`;
+      patchLog.prepend(el);
+    }
+
+    async function streamUpdate() {
+      const projectId = projectSelect.value;
+      const message = messageInput.value.trim();
+      const component = componentSelect.value;
+
+      if (!projectId) {
+        setStatus('Select a project first.', true);
+        return;
+      }
+      if (!message) {
+        setStatus('Enter a request to continue.', true);
+        return;
+      }
+
+      if (!sessionId) {
+        await createSession();
+      }
+
+      addBubble('user', message);
+      assistantDraft = addBubble('assistant', '');
+      messageInput.value = '';
+      sendBtn.disabled = true;
+      previewStatus.textContent = 'streaming';
+
+      const res = await fetch(`/api/chat/sessions/${sessionId}/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project_id: projectId, message, component }),
+      });
+
+      if (!res.body) {
+        addBubble('system', 'Stream unavailable.');
+        sendBtn.disabled = false;
+        return;
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const chunks = buffer.split('\n\n');
+        buffer = chunks.pop() || '';
+
+        for (const chunk of chunks) {
+          const lines = chunk.split('\n');
+          const eventLine = lines.find(line => line.startsWith('event:')) || 'event: message';
+          const dataLine = lines.find(line => line.startsWith('data:')) || 'data: {}';
+          const event = eventLine.replace('event:', '').trim();
+          const data = JSON.parse(dataLine.replace('data:', '').trim());
+
+          if (event === 'plan_step') {
+            addBubble('system', `Plan: ${data.text}`);
+          }
+
+          if (event === 'token' && assistantDraft) {
+            assistantDraft.textContent += data.token || '';
+          }
+
+          if (event === 'file_patch') {
+            addPatchItem(data);
+            previewStatus.textContent = 'applying';
+          }
+
+          if (event === 'preview_payload') {
+            updatePreview(data);
+            previewStatus.textContent = 'ready';
+          }
+
+          if (event === 'preview_status') {
+            previewStatus.textContent = data.status || 'ready';
+          }
+
+          if (event === 'done') {
+            setStatus(`Update complete. ${data.patch_count || 0} patches applied.`);
+          }
+
+          if (event === 'error') {
+            addBubble('system', `Error: ${data.message || 'Unknown error'}`);
+            setStatus(data.message || 'Request failed', true);
+            previewStatus.textContent = 'error';
+          }
+        }
+      }
+
+      sendBtn.disabled = false;
+    }
+
+    projectSelect.addEventListener('change', async () => {
+      sessionId = null;
+      sessionBadge.textContent = 'Session: -';
+      updateProjectLinks(projectSelect.value);
+      await loadProjectCode(projectSelect.value);
+    });
+
+    newSessionBtn.addEventListener('click', async () => {
+      try {
+        await createSession();
+      } catch (err) {
+        setStatus(err.message, true);
+      }
+    });
+
+    sendBtn.addEventListener('click', async () => {
+      try {
+        await streamUpdate();
+      } catch (err) {
+        setStatus(err.message || 'Failed to stream update.', true);
+        previewStatus.textContent = 'error';
+        sendBtn.disabled = false;
+      }
+    });
+
+    messageInput.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault();
+        sendBtn.click();
+      }
+    });
+
+    loadProjects().catch((err) => setStatus(err.message || 'Failed to load projects.', true));
+  </script>
+</body>
+</html>

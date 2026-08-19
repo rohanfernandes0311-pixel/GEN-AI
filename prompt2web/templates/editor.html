@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor — Prompt2Web AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- CodeMirror 5 -->
+  <link  rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+  <link  rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/css/css.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/htmlmixed/htmlmixed.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closetag.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js"></script>
+
+  <style>
+    :root {
+      --bg:       #0a0a0f;
+      --surface:  #111118;
+      --surface2: #18181f;
+      --border:   rgba(255,255,255,0.08);
+      --text:     #f0f0f5;
+      --muted:    #7a7a8c;
+      --accent:   #6f5ce6;
+      --accent2:  #a78bfa;
+      --success:  #34d399;
+      --error:    #f87171;
+      --warn:     #fbbf24;
+      --radius:   10px;
+      --font:     'DM Sans', sans-serif;
+      --toolbar-h: 52px;
+      --tabs-h:    40px;
+      --statusbar-h: 26px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; }
+    body { background: var(--bg); color: var(--text); font-family: var(--font); display: flex; flex-direction: column; }
+
+    /* ── Top toolbar ── */
+    .toolbar {
+      height: var(--toolbar-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 16px; gap: 10px;
+      flex-shrink: 0; z-index: 10;
+    }
+    .tb-back {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: 8px;
+      background: var(--surface2); border: 1px solid var(--border);
+      color: var(--muted); text-decoration: none; font-size: .8rem; font-weight: 500;
+      transition: color .2s;
+    }
+    .tb-back:hover { color: var(--text); }
+    .tb-title { font-size: .875rem; font-weight: 600; }
+    .tb-spacer { flex: 1; }
+
+    .tb-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 15px; border-radius: 8px;
+      font-size: .8rem; font-weight: 600;
+      cursor: pointer; font-family: var(--font); border: none;
+      text-decoration: none;
+      transition: opacity .2s, transform .1s;
+    }
+    .tb-btn:hover:not(:disabled) { opacity: .85; transform: translateY(-1px); }
+    .tb-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .tb-save     { background: var(--accent); color: #fff; }
+    .tb-preview  { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+    .tb-download { background: var(--surface2); border: 1px solid var(--border); color: var(--text); }
+
+    .save-status {
+      font-size: .78rem; padding: 5px 10px;
+      border-radius: 7px; opacity: 0;
+      transition: opacity .4s;
+    }
+    .save-status.ok  { opacity: 1; color: var(--success); }
+    .save-status.err { opacity: 1; color: var(--error); }
+
+    /* ── Main split layout ── */
+    .editor-layout {
+      flex: 1; display: flex; overflow: hidden;
+    }
+
+    /* ── Left: editor pane ── */
+    .editor-pane {
+      display: flex; flex-direction: column;
+      width: 50%; min-width: 280px;
+      border-right: 1px solid var(--border);
+      background: #1e1e2e; /* dracula bg */
+    }
+
+    .file-tabs {
+      height: var(--tabs-h);
+      display: flex; align-items: stretch;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .file-tab {
+      padding: 0 18px;
+      display: inline-flex; align-items: center; gap: 7px;
+      font-size: .8rem; font-weight: 500;
+      color: var(--muted); cursor: pointer; border-right: 1px solid var(--border);
+      background: none; border-top: none; border-left: none; border-bottom: 2px solid transparent;
+      font-family: var(--font);
+      transition: color .2s, border-color .2s, background .2s;
+    }
+    .file-tab:hover  { color: var(--text); background: var(--surface2); }
+    .file-tab.active { color: var(--text); border-bottom-color: var(--accent); background: #1e1e2e; }
+    .tab-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .tab-dot.html { background: #f97316; }
+    .tab-dot.css  { background: #3b82f6; }
+    .tab-dot.js   { background: #eab308; }
+    .tab-dirty { font-size: .65rem; color: var(--warn); }
+
+    .cm-wrapper { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+    .CodeMirror {
+      flex: 1;
+      height: 100% !important;
+      font-size: 13.5px;
+      font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+      line-height: 1.65;
+    }
+    .CodeMirror-scroll { height: 100%; }
+
+    /* Statusbar */
+    .statusbar {
+      height: var(--statusbar-h);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center;
+      padding: 0 14px; gap: 16px;
+      font-size: .7rem; color: var(--muted);
+      flex-shrink: 0;
+    }
+    .status-item { display: flex; align-items: center; gap: 4px; }
+
+    /* ── Right: preview pane ── */
+    .preview-pane {
+      flex: 1; display: flex; flex-direction: column;
+      min-width: 200px; overflow: hidden;
+    }
+    .preview-header {
+      height: var(--tabs-h);
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; padding: 0 16px;
+      font-size: .8rem; font-weight: 500; color: var(--muted);
+      gap: 8px; flex-shrink: 0;
+    }
+    .preview-live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--success);
+      box-shadow: 0 0 6px var(--success);
+      animation: pulseDot 2s infinite;
+    }
+    @keyframes pulseDot { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    .preview-pane iframe {
+      flex: 1; border: none; background: #fff;
+      width: 100%; height: 100%;
+    }
+
+    /* ── Resize handle ── */
+    .resize-handle {
+      width: 5px; cursor: col-resize;
+      background: transparent;
+      transition: background .2s;
+      flex-shrink: 0;
+      position: relative;
+    }
+    .resize-handle:hover, .resize-handle.dragging { background: rgba(111,92,230,.4); }
+
+    /* ── Loading overlay ── */
+    .loading-overlay {
+      position: absolute; inset: 0;
+      background: rgba(10,10,15,.9);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px;
+      z-index: 50;
+      transition: opacity .4s;
+    }
+    .loading-overlay.hidden { opacity: 0; pointer-events: none; }
+    .big-spinner {
+      width: 32px; height: 32px;
+      border: 3px solid rgba(255,255,255,.1);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { color: var(--muted); font-size: .85rem; }
+
+    @media (max-width: 768px) {
+      .editor-layout { flex-direction: column; }
+      .editor-pane   { width: 100%; height: 55%; border-right: none; border-bottom: 1px solid var(--border); }
+      .preview-pane  { height: 45%; }
+      .resize-handle { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <a class="tb-back" id="previewLink" href="#">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/>
+      </svg>
+      Preview
+    </a>
+    <a class="tb-back" href="/dashboard">Dashboard</a>
+    <span class="tb-title" id="pageTitle">Editor</span>
+    <div class="tb-spacer"></div>
+    <span class="save-status" id="saveStatus"></span>
+    <button class="tb-btn tb-save" id="saveBtn">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/>
+        <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
+      </svg>
+      Save
+    </button>
+    <a class="tb-btn tb-download" id="downloadBtn" href="#">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+        <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+      </svg>
+      Download
+    </a>
+  </div>
+
+  <!-- Split layout -->
+  <div class="editor-layout" id="editorLayout" style="position:relative">
+
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="big-spinner"></div>
+      <div class="loading-text">Loading code…</div>
+    </div>
+
+    <!-- Editor pane -->
+    <div class="editor-pane" id="editorPane">
+      <div class="file-tabs">
+        <button class="file-tab active" data-tab="html">
+          <span class="tab-dot html"></span>index.html<span class="tab-dirty" id="dirtyHtml" style="display:none">●</span>
+        </button>
+        <button class="file-tab" data-tab="css">
+          <span class="tab-dot css"></span>style.css<span class="tab-dirty" id="dirtyCss" style="display:none">●</span>
+        </button>
+        <button class="file-tab" data-tab="js">
+          <span class="tab-dot js"></span>script.js<span class="tab-dirty" id="dirtyJs" style="display:none">●</span>
+        </button>
+      </div>
+
+      <div class="cm-wrapper" id="cmWrapper">
+        <textarea id="cmEditor"></textarea>
+      </div>
+
+      <div class="statusbar">
+        <span class="status-item" id="sbLang">HTML</span>
+        <span class="status-item" id="sbLines">— lines</span>
+        <span class="status-item" id="sbCursor">Ln 1, Col 1</span>
+        <span class="status-item" style="margin-left:auto">Dracula Theme</span>
+      </div>
+    </div>
+
+    <!-- Resize handle -->
+    <div class="resize-handle" id="resizeHandle"></div>
+
+    <!-- Preview pane -->
+    <div class="preview-pane" id="previewPane">
+      <div class="preview-header">
+        <div class="preview-live-dot"></div>
+        Live Preview
+      </div>
+      <iframe id="livePreview" sandbox="allow-scripts allow-same-origin" title="Live Preview"></iframe>
+    </div>
+  </div>
+
+  <script>
+    const pathParts  = location.pathname.split('/');
+    const PROJECT_ID = pathParts[pathParts.length - 1];
+
+    document.getElementById('previewLink').href  = `/preview/${PROJECT_ID}`;
+    document.getElementById('downloadBtn').href  = `/api/download/${PROJECT_ID}`;
+    document.getElementById('pageTitle').textContent = `Editor · ${PROJECT_ID.slice(0,8)}`;
+
+    // ── Code store ──
+    const code = { html: '', css: '', js: '' };
+    let dirty   = { html: false, css: false, js: false };
+    let activeTab = 'html';
+
+    // ── CodeMirror setup ──
+    const modeMap = { html: 'htmlmixed', css: 'css', js: 'javascript' };
+    const editor  = CodeMirror.fromTextArea(document.getElementById('cmEditor'), {
+      theme:          'dracula',
+      lineNumbers:    true,
+      matchBrackets:  true,
+      autoCloseTags:  true,
+      indentUnit:     2,
+      tabSize:        2,
+      indentWithTabs: false,
+      lineWrapping:   false,
+      mode:           'htmlmixed',
+      extraKeys:      { 'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment' },
+    });
+
+    // Force CodeMirror to fill the wrapper
+    function refreshEditor() {
+      editor.setSize('100%', '100%');
+      editor.refresh();
+    }
+    window.addEventListener('resize', refreshEditor);
+    setTimeout(refreshEditor, 100);
+
+    // ── Cursor position in statusbar ──
+    editor.on('cursorActivity', () => {
+      const c = editor.getCursor();
+      document.getElementById('sbCursor').textContent = `Ln ${c.line + 1}, Col ${c.ch + 1}`;
+    });
+
+    // ── Live preview debounce ──
+    let previewTimer;
+    editor.on('change', () => {
+      code[activeTab] = editor.getValue();
+      dirty[activeTab] = true;
+      updateDirtyIndicators();
+      document.getElementById('sbLines').textContent = `${editor.lineCount()} lines`;
+
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(updatePreview, 600);
+    });
+
+    function updateDirtyIndicators() {
+      document.getElementById('dirtyHtml').style.display = dirty.html ? 'inline' : 'none';
+      document.getElementById('dirtyCss').style.display  = dirty.css  ? 'inline' : 'none';
+      document.getElementById('dirtyJs').style.display   = dirty.js   ? 'inline' : 'none';
+    }
+
+    // ── Tab switching ──
+    document.querySelectorAll('.file-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        code[activeTab] = editor.getValue();
+        activeTab = tab.dataset.tab;
+
+        document.querySelectorAll('.file-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+
+        editor.setValue(code[activeTab]);
+        editor.setOption('mode', modeMap[activeTab]);
+        document.getElementById('sbLang').textContent = { html:'HTML', css:'CSS', js:'JavaScript' }[activeTab];
+        editor.refresh();
+        editor.focus();
+      });
+    });
+
+    // ── Live preview renderer ──
+    function updatePreview() {
+      const frame = document.getElementById('livePreview');
+      const doc   = frame.contentDocument || frame.contentWindow.document;
+      const full  = code.html
+        .replace('</head>', `<style>${code.css}</style></head>`)
+        .replace('</body>', `<script>${code.js}<\/script></body>`);
+      doc.open();
+      doc.write(full);
+      doc.close();
+    }
+
+    // ── Load project ──
+    async function loadCode() {
+      try {
+        const res  = await fetch(`/api/projects/${PROJECT_ID}/code`);
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        code.html = data.html;
+        code.css  = data.css;
+        code.js   = data.js;
+
+        editor.setValue(code.html);
+        editor.setOption('mode', 'htmlmixed');
+        document.getElementById('sbLines').textContent = `${editor.lineCount()} lines`;
+
+        updatePreview();
+      } catch (err) {
+        document.querySelector('.loading-text').textContent = 'Error: ' + err.message;
+        return;
+      }
+      document.getElementById('loadingOverlay').classList.add('hidden');
+      setTimeout(refreshEditor, 50);
+    }
+
+    loadCode();
+
+    // ── Save ──
+    const saveBtn    = document.getElementById('saveBtn');
+    const saveStatus = document.getElementById('saveStatus');
+
+    saveBtn.addEventListener('click', async () => {
+      code[activeTab] = editor.getValue();
+      saveBtn.disabled = true;
+      saveStatus.className = 'save-status';
+      saveStatus.textContent = 'Saving…';
+
+      try {
+        const res  = await fetch(`/api/editor/${PROJECT_ID}/save`, {
+          method:  'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body:    JSON.stringify({ html: code.html, css: code.css, js: code.js }),
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        dirty = { html: false, css: false, js: false };
+        updateDirtyIndicators();
+        saveStatus.className = 'save-status ok';
+        saveStatus.textContent = '✓ Saved';
+        setTimeout(() => saveStatus.className = 'save-status', 2500);
+      } catch (err) {
+        saveStatus.className = 'save-status err';
+        saveStatus.textContent = err.message;
+      } finally {
+        saveBtn.disabled = false;
+      }
+    });
+
+    // Ctrl/Cmd+S to save
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        saveBtn.click();
+      }
+    });
+
+    // ── Resize handle ──
+    const handle      = document.getElementById('resizeHandle');
+    const layout      = document.getElementById('editorLayout');
+    const editorPane  = document.getElementById('editorPane');
+    let   isResizing  = false;
+
+    handle.addEventListener('mousedown', e => {
+      isResizing = true;
+      handle.classList.add('dragging');
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    });
+
+    document.addEventListener('mousemove', e => {
+      if (!isResizing) return;
+      const layoutRect = layout.getBoundingClientRect();
+      let w = e.clientX - layoutRect.left;
+      w = Math.max(220, Math.min(w, layoutRect.width - 220));
+      editorPane.style.width = w + 'px';
+      editorPane.style.flex  = 'none';
+      refreshEditor();
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (!isResizing) return;
+      isResizing = false;
+      handle.classList.remove('dragging');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      refreshEditor();
+    });
+  </script>
+</body>
+</html>
